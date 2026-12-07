@@ -35,7 +35,7 @@
       "name": "Sara",
       "variables": {
         "age_years": 76, "sex": "female",
-        "performance_status": 2, "tumor_stage": "III", "histology": "NSCLC squamous",
+        "performance_status": 2, "tumor_stage": "III", "histology": "NSCLC adenocarcinoma",
         "EGFR": "unknown", "PD_L1_percent": 60, "hemoglobin_mmol_l": 6.9
       },
       "ct_scans": [
@@ -49,7 +49,7 @@
       "name": "Daan",
       "variables": {
         "age_years": 62, "sex": "male",
-        "performance_status": 1, "tumor_stage": "III", "histology": "NSCLC squamous",
+        "performance_status": 1, "tumor_stage": "III", "histology": "NSCLC adenocarcinoma",
         "EGFR": "negative", "PD_L1_percent": 10, "hemoglobin_mmol_l": 8.0
       },
       "ct_scans": [

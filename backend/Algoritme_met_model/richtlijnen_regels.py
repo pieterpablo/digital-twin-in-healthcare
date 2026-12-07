@@ -32,6 +32,8 @@ def beoordeel_patient(p):
         return r
     ecog, pd = p['performance_status'], p.get('PD_L1_percent')
     driver, egfr, mutatie = p.get('actionable_driver'), p.get('EGFR'), p.get('EGFR_mutation')
+    if egfr == 'unknown':
+        egfr = None
     if type(ecog) is not int or ecog not in range(5):
         raise ValueError('ECOG moet een geheel getal van 0 t/m 4 zijn')
     if pd is not None and (type(pd) not in (int, float) or not isfinite(pd) or not 0 <= pd <= 100):
@@ -45,8 +47,6 @@ def beoordeel_patient(p):
     specifiek = mutatie in ('exon19del', 'L858R')
     if (egfr == 'negative' and mutatie is not None) or (specifiek and driver is False):
         raise ValueError('Tegenstrijdige EGFR- en driveruitslagen')
-    if egfr == 'unknown':
-        egfr = None
     stadium = str(p['tumor_stage']).strip().upper()
     groepen = [('I', 'IA', 'IA1', 'IA2', 'IA3', 'IB'), ('II', 'IIA', 'IIB'),
                ('III', 'IIIA', 'IIIB', 'IIIC'), ('IV', 'IVA', 'IVB')]
@@ -57,21 +57,23 @@ def beoordeel_patient(p):
 
     # 2. Stadium I: zelfgekozen demovoorkeur, geen medische selectie.
     if groep == 1:
-        if ontbreekt('age_years'):
-            return r
-        leeftijd = p['age_years']
-        if type(leeftijd) not in (int, float) or not isfinite(leeftijd) or leeftijd < 0:
-            raise ValueError('Leeftijd moet een eindig, niet-negatief getal zijn')
-        gewicht = round(1 + max(0, int(leeftijd) - 70) * 0.1, 10)
-        r['simulatie'] = dict(niet_medisch_gevalideerd=True, ecog_gewicht=gewicht,
-                             gewogen_ecog=round(ecog * gewicht, 10))
+        #if ontbreekt('age_years'):
+        #    return r
+        #leeftijd = p['age_years']
+        #if type(leeftijd) not in (int, float) or not isfinite(leeftijd) or leeftijd < 0:
+        #    raise ValueError('Leeftijd moet een eindig, niet-negatief getal zijn')
+        #gewicht = round(1 + max(0, int(leeftijd) - 70) * 0.1, 10)
+        #r['simulatie'] = dict(niet_medisch_gevalideerd=True, ecog_gewicht=gewicht,
+        #                     gewogen_ecog=round(ecog * gewicht, 10))
+        
         volgorde = ['operatie_beoordelen', 'bestraling_beoordelen']
         if ecog == 4:
             volgorde.reverse()
         for code in volgorde:
             optie(code, 'Demovolgorde; operabiliteit en veilige bestraling moeten nog worden beoordeeld.')
-        r['uitleg'] = ['Vanaf 70 jaar stijgt het demogewicht jaarlijks met 0,1. '
-                      'Dit verandert alleen de score; alleen ECOG 4 wisselt de demovoorkeur.']
+        #r['uitleg'] = ['Vanaf 70 jaar stijgt het demogewicht jaarlijks met 0,1. '
+        #              'Dit verandert alleen de score; alleen ECOG 4 wisselt de demovoorkeur.']
+        r['uitleg'] = ['Alleen ECOG 4 wisselt de demovolgorde.']
         return r
 
     # 3. Stadium II-III: laat het geschikte lokale traject beoordelen.
@@ -107,6 +109,50 @@ def beoordeel_patient(p):
                   'Combinatie beoordelen; bij PD-L1 >=50% een alternatief voor monotherapie.')
     return r
 
+CODE_NAAR_PLAN = {
+    'operatie_beoordelen': ['operatie'],
+    'bestraling_beoordelen': ['bestraling'],
+    'radiotherapie_beoordelen': ['bestraling'],
+    'chirurgisch_multimodaal_traject_beoordelen': ['chemo', 'operatie'],
+    'chemoradiotherapie_beoordelen': ['chemo', 'bestraling'],
+    'EGFR_doelgerichte_therapie_beoordelen': ['doelgericht'] * 3,
+    'mutatiespecifieke_therapie_beoordelen': ['doelgericht'] * 3,
+    'doelgerichte_therapie_slechte_conditie_beoordelen': ['doelgericht'] * 3,
+    'immunotherapie_mono_beoordelen': ['immunotherapie'] * 3,
+    'chemo_immunotherapie_niet_plaveiselcel': ['chemo', 'immunotherapie', 'immunotherapie'],
+    'systeemtherapie_ECOG2_beoordelen': ['chemo', 'rust'],
+    'ondersteunende_zorg_bespreken': ['rust'] * 3,
+}
+
+def kwetsbaarheid(p):
+    """Zachte weging: factor >= 1 waarmee de MPC de toxiciteit opschaalt. Verzonnen demowaarden."""
+    factor, uitleg = 1.0, []
+    leeftijd, hb = p.get('age_years'), p.get('hemoglobin_mmol_l')
+    if isinstance(leeftijd, (int, float)):
+        factor += 0.02 * max(0, leeftijd - 65)
+    else:
+        uitleg.append('Leeftijd onbekend: geen leeftijdsweging.')
+    if isinstance(hb, (int, float)):
+        factor += 0.15 * max(0, 8.0 - hb)
+    else:
+        uitleg.append('Hb onbekend: geen Hb-weging.')
+    return round(min(factor, 2.0), 3), uitleg
+
+
+def demo_treatment_plan(variables, synthetic=False):
+    """Zet het resultaat van beoordeel_patient om naar wat MPC.py verwacht."""
+    leeg = dict(status='unavailable', plan=None, allowed_plans=[], alternatives=[], toxicity_factor=1.0)
+    if not synthetic:
+        return dict(leeg, note='Alleen beschikbaar voor fictieve data.', explanation='')
+    r = beoordeel_patient(variables)
+    plannen = [CODE_NAAR_PLAN[o['code']] for o in r['opties']]
+    factor, extra = kwetsbaarheid(variables)
+    uitleg = '; '.join(r['uitleg'] + extra)
+    if not plannen:
+        reden = r['status'] + (f" ({', '.join(r['ontbreekt'])})" if r['ontbreekt'] else '')
+        return dict(leeg, note=reden, explanation=uitleg)
+    return dict(status='demo_only', plan=plannen[0], allowed_plans=plannen, alternatives=[],
+                toxicity_factor=factor, note=uitleg or r['status'], explanation=uitleg)
 
 if __name__ == '__main__':
     from pprint import pprint

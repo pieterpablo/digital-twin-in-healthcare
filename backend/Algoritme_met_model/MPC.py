@@ -3,14 +3,18 @@ from copy import deepcopy
 import math
 from numbers import Real
 from twinning import predict
-from richtlijnen_regels import beoordeel_patient
+from richtlijnen_regels import demo_treatment_plan
 
 
 # VERZONNEN GETALLENNNNN.
 # Chemo: vermenigvuldig SLD met 0.9 per 21 dagen en voor operatie: eenmalig met 0.55.
-DEMO_EFFECTS = {'chemo': 0.9, 'operatie': 0.55, 'rust': 1.0}
-DEMO_TOXICITY = {'chemo': 0.15, 'operatie': 0.25, 'rust': 0.0}
-
+#DEMO_EFFECTS = {'chemo': 0.9, 'operatie': 0.55, 'rust': 1.0}
+#DEMO_TOXICITY = {'chemo': 0.15, 'operatie': 0.25, 'rust': 0.0}
+DEMO_EFFECTS = {'chemo': 0.9, 'immunotherapie': 0.92, 'doelgericht': 0.88,
+                'operatie': 0.55, 'bestraling': 0.7, 'rust': 1.0}
+DEMO_TOXICITY = {'chemo': 0.15, 'immunotherapie': 0.08, 'doelgericht': 0.06,
+                 'operatie': 0.25, 'bestraling': 0.10, 'rust': 0.0}
+PER_INTERVAL = {'chemo', 'immunotherapie', 'doelgericht'}  # werken elk interval door; de rest eenmalig
 
 def cost_function(trajectory, reference_sld, rule_penalty=0, toxicity_weight=1.0):
     """J = som(SLD/referentie) + wT*som(toxiciteit) + gewogen regelschendingen
@@ -47,17 +51,19 @@ Daarna wordt de rest aangevuld met rust
 Het model voert geen behandelingen uit en gebruikt de echte
 behandelgeschiedenis nog niet in de berekening.
     """
-    rules = beoordeel_patient(variables, synthetic=synthetic)
+    rules = demo_treatment_plan(variables, synthetic=synthetic)
     result = {'status': 'unavailable', 'simulation_only': True, 'plan': None,
               'next_action': None, 'score': None, 'trajectory': [], 'candidates': [],
               'method': 'Beperkte discrete MPC-demo met fictieve behandelingseffecten',
-              'reason': 'Alleen beschikbaar voor fictieve data met bekende geslacht/rookstatus.'}
+              'reason': 'Geen behandelroute beschikbaar.'}
     if rules['status'] != 'demo_only':
+        result['reason'] = rules['note']
         return result
     if not baseline or any(point['median'] < 0 for point in baseline):
         result['reason'] = 'Geen bruikbare niet-negatieve basiscurve beschikbaar.'
         return result
     reference_sld = measurements[0]['sld_mm']  # Vaste schaling bij CT-updates.
+    tox_factor = rules['toxicity_factor']
     candidates = [{'plan': plan, 'rule_penalty': 0, 'reasons': []}
                   for plan in rules['allowed_plans']]
     candidates += rules['alternatives']
@@ -76,9 +82,9 @@ behandelgeschiedenis nog niet in de berekening.
             duration = point['day'] - previous_day
             valid_number('intervalduur', duration, positive=True)
             effect = DEMO_EFFECTS[action]
-            factor *= effect ** (duration / 21) if action == 'chemo' else effect
+            factor *= effect ** (duration / 21) if action in PER_INTERVAL else effect
             # Fictief herstel: halvering per 21 dagen; aanvoer per actie.
-            toxicity = toxicity * 0.5 ** (duration / 21) + DEMO_TOXICITY[action]
+            toxicity = toxicity * 0.5 ** (duration / 21) + DEMO_TOXICITY[action] * tox_factor
             trajectory.append({'day': point['day'], 'action': action,
                                'sld_mm': point['median'] * factor, 'toxicity': toxicity})
             previous_day = point['day']
@@ -162,7 +168,7 @@ class SLDTwin:
             'patient_variables': deepcopy(self.variables),
             'measurements': deepcopy(self.measurements), 'trajectory': trajectory,
             'warnings': warnings, 'n_samples': n_samples, 'seed': seed,
-            'treatment_demo': beoordeel_patient(self.variables, synthetic=self.synthetic),
+            'treatment_demo': demo_treatment_plan(self.variables, synthetic=self.synthetic),
             'treatment_optimization': optimize_demo_plan(
                 trajectory, self.measurements, self.variables, synthetic=self.synthetic),
         }
