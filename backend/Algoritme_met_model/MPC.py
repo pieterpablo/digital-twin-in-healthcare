@@ -3,7 +3,7 @@ from copy import deepcopy
 import math
 from numbers import Real
 from twinning import predict
-from demo_treatment_rules import demo_treatment_plan
+from richtlijnen_regels import beoordeel_patient
 
 
 # VERZONNEN GETALLENNNNN.
@@ -15,7 +15,7 @@ DEMO_TOXICITY = {'chemo': 0.15, 'operatie': 0.25, 'rust': 0.0}
 def cost_function(trajectory, reference_sld, rule_penalty=0, toxicity_weight=1.0):
     """J = som(SLD/referentie) + wT*som(toxiciteit) + gewogen regelschendingen
 
-    rule_penalty komt uit de demo-regels: geslacht 2, roken 1 die ik ook heb bedacht.
+    rule_penalty komt uit de demo-regels: geslacht 2, roken 1 die ik ook heb bedacht. --> Roken is eruit gehaald
     Dit zijn modelkosten, geen financiële kosten of medische uitkomstmaten.
     """
     valid_number('reference_sld', reference_sld, positive=True)
@@ -47,7 +47,7 @@ Daarna wordt de rest aangevuld met rust
 Het model voert geen behandelingen uit en gebruikt de echte
 behandelgeschiedenis nog niet in de berekening.
     """
-    rules = demo_treatment_plan(variables, synthetic=synthetic)
+    rules = beoordeel_patient(variables, synthetic=synthetic)
     result = {'status': 'unavailable', 'simulation_only': True, 'plan': None,
               'next_action': None, 'score': None, 'trajectory': [], 'candidates': [],
               'method': 'Beperkte discrete MPC-demo met fictieve behandelingseffecten',
@@ -162,7 +162,7 @@ class SLDTwin:
             'patient_variables': deepcopy(self.variables),
             'measurements': deepcopy(self.measurements), 'trajectory': trajectory,
             'warnings': warnings, 'n_samples': n_samples, 'seed': seed,
-            'treatment_demo': demo_treatment_plan(self.variables, synthetic=self.synthetic),
+            'treatment_demo': beoordeel_patient(self.variables, synthetic=self.synthetic),
             'treatment_optimization': optimize_demo_plan(
                 trajectory, self.measurements, self.variables, synthetic=self.synthetic),
         }

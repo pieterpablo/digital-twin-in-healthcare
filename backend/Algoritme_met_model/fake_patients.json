@@ -6,7 +6,7 @@
       "id": "DEMO-001",
       "name": "Noor",
       "variables": {
-        "age_years": 68, "sex": "female", "smoking": "former",
+        "age_years": 68, "sex": "female",
         "performance_status": 1, "tumor_stage": "IV", "histology": "NSCLC adenocarcinoma",
         "EGFR": "negative", "PD_L1_percent": 20, "hemoglobin_mmol_l": 7.8
       },
@@ -20,7 +20,7 @@
       "id": "DEMO-002",
       "name": "Milan",
       "variables": {
-        "age_years": 55, "sex": "male", "smoking": "never",
+        "age_years": 55, "sex": "male",
         "performance_status": 0, "tumor_stage": "IV", "histology": "NSCLC adenocarcinoma",
         "EGFR": "positive", "PD_L1_percent": 5, "hemoglobin_mmol_l": 8.5
       },
@@ -34,7 +34,7 @@
       "id": "DEMO-003",
       "name": "Sara",
       "variables": {
-        "age_years": 76, "sex": "female", "smoking": "current",
+        "age_years": 76, "sex": "female",
         "performance_status": 2, "tumor_stage": "III", "histology": "NSCLC squamous",
         "EGFR": "unknown", "PD_L1_percent": 60, "hemoglobin_mmol_l": 6.9
       },
@@ -48,7 +48,7 @@
       "id": "DEMO-004",
       "name": "Daan",
       "variables": {
-        "age_years": 62, "sex": "male", "smoking": "current",
+        "age_years": 62, "sex": "male",
         "performance_status": 1, "tumor_stage": "III", "histology": "NSCLC squamous",
         "EGFR": "negative", "PD_L1_percent": 10, "hemoglobin_mmol_l": 8.0
       },
