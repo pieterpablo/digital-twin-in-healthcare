@@ -45,6 +45,8 @@ def beoordeel_patient(p):
     specifiek = mutatie in ('exon19del', 'L858R')
     if (egfr == 'negative' and mutatie is not None) or (specifiek and driver is False):
         raise ValueError('Tegenstrijdige EGFR- en driveruitslagen')
+    if egfr == 'unknown':
+        egfr = None
     stadium = str(p['tumor_stage']).strip().upper()
     groepen = [('I', 'IA', 'IA1', 'IA2', 'IA3', 'IB'), ('II', 'IIA', 'IIB'),
                ('III', 'IIIA', 'IIIB', 'IIIC'), ('IV', 'IVA', 'IVB')]

@@ -7,7 +7,7 @@
       "name": "Noor",
       "variables": {
         "age_years": 68, "sex": "female",
-        "performance_status": 1, "tumor_stage": "IV", "histology": "NSCLC adenocarcinoma",
+        "performance_status": 1, "tumor_stage": "IV", "histology": "NSCLC adenocarcinoma", "actionable_driver": false,
         "EGFR": "negative", "PD_L1_percent": 20, "hemoglobin_mmol_l": 7.8
       },
       "ct_scans": [
@@ -22,7 +22,7 @@
       "variables": {
         "age_years": 55, "sex": "male",
         "performance_status": 0, "tumor_stage": "IV", "histology": "NSCLC adenocarcinoma",
-        "EGFR": "positive", "PD_L1_percent": 5, "hemoglobin_mmol_l": 8.5
+        "EGFR": "positive", "EGFR_mutation": "exon19del", "PD_L1_percent": 5, "hemoglobin_mmol_l": 8.5
       },
       "ct_scans": [
         {"day": 0, "sld_mm": 60}, {"day": 42, "sld_mm": 48},
