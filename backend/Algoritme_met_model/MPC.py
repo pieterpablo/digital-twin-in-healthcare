@@ -55,7 +55,11 @@ behandelgeschiedenis nog niet in de berekening.
     result = {'status': 'unavailable', 'simulation_only': True, 'plan': None,
               'next_action': None, 'score': None, 'trajectory': [], 'candidates': [],
               'method': 'Beperkte discrete MPC-demo met fictieve behandelingseffecten',
-              'reason': 'Geen behandelroute beschikbaar.'}
+              'reason': 'Geen behandelroute beschikbaar.',
+              'missing_info': rules.get('missing_info', False),
+              'ontbreekt': rules.get('ontbreekt', []),
+              'voorwaardelijk': rules.get('voorwaardelijk', False),
+              'clinical_review_required': True}
     if rules['status'] != 'demo_only':
         result['reason'] = rules['note']
         return result
@@ -100,6 +104,8 @@ behandelgeschiedenis nog niet in de berekening.
                    'score': best['score'], 'components': best['components'],
                    'trajectory': best['trajectory'], 'effects': dict(DEMO_EFFECTS),
                    'reason': 'Laagste modelscore onder de toegestane fictieve volgordes.'})
+    if result['voorwaardelijk']:
+        result['reason'] = 'Laagste demoscore onder voorwaardelijke scenario\u2019s. ' + rules['note']
     return result
 
 

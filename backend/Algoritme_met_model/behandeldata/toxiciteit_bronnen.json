@@ -1,0 +1,53 @@
+{
+  "records": [
+    {
+      "study": "OAK",
+      "trial_id": "NCT02008227",
+      "publication_year": 2017,
+      "publication_doi": "10.1016/S0140-6736(16)32517-X",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/27979383/",
+      "treatment": "atezolizumab",
+      "population": "Eerder behandeld gevorderd NSCLC; gemengde histologie",
+      "endpoint": "Minstens één behandelingsgerelateerd ongewenst voorval van graad 3 of 4",
+      "events": 90,
+      "denominator": 609,
+      "probability": 0.1477832512315271,
+      "wilson_95_ci": [
+        0.12180732442515599,
+        0.17817476094887338
+      ],
+      "time_basis": "Gedurende geobserveerde studiebehandeling; geen vaste patiënt-horizon",
+      "primary_analysis_cutoff": "2016-07-07",
+      "median_followup_months": 21,
+      "note": "Mediane follow-up is geen uniforme blootstellingsduur. Graad 5 niet in dit eindpunt.",
+      "usable_for_dynamic_mpc": false,
+      "per_21_day_probability": null,
+      "per_interval_toxicity_cost": null
+    },
+    {
+      "study": "OAK",
+      "trial_id": "NCT02008227",
+      "publication_year": 2017,
+      "publication_doi": "10.1016/S0140-6736(16)32517-X",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/27979383/",
+      "treatment": "docetaxel",
+      "population": "Eerder behandeld gevorderd NSCLC; gemengde histologie",
+      "endpoint": "Minstens één behandelingsgerelateerd ongewenst voorval van graad 3 of 4",
+      "events": 247,
+      "denominator": 578,
+      "probability": 0.4273356401384083,
+      "wilson_95_ci": [
+        0.3876167511804085,
+        0.4680140246493931
+      ],
+      "time_basis": "Gedurende geobserveerde studiebehandeling; geen vaste patiënt-horizon",
+      "primary_analysis_cutoff": "2016-07-07",
+      "median_followup_months": 21,
+      "note": "Mediane follow-up is geen uniforme blootstellingsduur. Graad 5 niet in dit eindpunt.",
+      "usable_for_dynamic_mpc": false,
+      "per_21_day_probability": null,
+      "per_interval_toxicity_cost": null
+    }
+  ],
+  "interpretation": "Studiegebonden referenties. Geen patiëntspecifieke toxiciteit of kostenfunctiegewichten."
+}
