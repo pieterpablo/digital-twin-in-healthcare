@@ -33,7 +33,8 @@ document.addEventListener('patient-loaded', event => {
   document.getElementById('save-status').textContent = '';
   document.getElementById('save').disabled = false;
   document.getElementById('score').textContent = optimization.score === null ? '' :
-    `Modelscore: ${optimization.score.toFixed(3)}. Fictieve behandelingseffecten.`;
+    `Modelscore: ${optimization.score.toFixed(3)}. Fictieve behandelingseffecten.` +
+    (optimization.voorwaardelijk ? ` ${optimization.reason}` : '');
   const reports = [...data.forecast_history, latest];
   fillTable('scan-history', ['Scan', 'Dag', 'SLD (mm)', 'Demo-plan', 'Verloop'], reports.map(report => {
     const scan = report.measurements.at(-1);

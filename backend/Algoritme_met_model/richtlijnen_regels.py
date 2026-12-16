@@ -112,9 +112,9 @@ def beoordeel_patient(p):
             optie('mutatiespecifieke_therapie_beoordelen',
                   'Voorwaardelijk: alleen bij een passende behandelbare mutatie en voldoende geschiktheid.')
         else:
+            # Niet-aangetoonde mutaties zijn geen behandeloptie: anders wint 'doelgericht' altijd.
             if driver is None:
-                optie('mutatiespecifieke_therapie_beoordelen',
-                      'Scenario als diagnostiek een behandelbare mutatie aantoont; niet als aanwezig aangenomen.')
+                r['uitleg'].append('Eerst testen op behandelbare mutaties; het plan gaat ervan uit dat die er niet zijn.')
             if ecog is not None and ecog >= 3:
                 optie('ondersteunende_zorg_bespreken',
                       'Scenario zonder behandelbare driver bij ECOG 3-4.')
