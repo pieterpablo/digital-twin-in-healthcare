@@ -9,3 +9,6 @@
 __pycache__/
 *.pyc
 backend/Algoritme_met_model/voorspellingen_output/
+
+# Nooit patiëntgegevens in de repository
+*.xlsx

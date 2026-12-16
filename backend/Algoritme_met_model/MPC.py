@@ -41,7 +41,7 @@ def cost_function(trajectory, reference_sld, rule_penalty=0, toxicity_weight=1.0
     return {'score': score, 'components': components}
 
 
-def optimize_demo_plan(baseline, measurements, variables, synthetic=False):
+def optimize_demo_plan(baseline, measurements, variables):
     """Vergelijkt de mogelijke behandelvolgordes en berekent na elke CT-scan
 opnieuw welk behandelplan de laagste kosten heeft. De voorspelling komt uit twinning.py
 Met zelfgekozen waardes passen we de curve aan om het effect van chemo en operatie na te bootsen
@@ -51,7 +51,7 @@ Daarna wordt de rest aangevuld met rust
 Het model voert geen behandelingen uit en gebruikt de echte
 behandelgeschiedenis nog niet in de berekening.
     """
-    rules = demo_treatment_plan(variables, synthetic=synthetic)
+    rules = demo_treatment_plan(variables)
     result = {'status': 'unavailable', 'simulation_only': True, 'plan': None,
               'next_action': None, 'score': None, 'trajectory': [], 'candidates': [],
               'method': 'Beperkte discrete MPC-demo met fictieve behandelingseffecten',
@@ -117,10 +117,9 @@ def valid_number(name, value, positive=False):
 
 
 class SLDTwin:
-    def __init__(self, patient_id, variables, synthetic=False):
+    def __init__(self, patient_id, variables):
         self.patient_id = patient_id
         self.variables = deepcopy(variables)
-        self.synthetic = synthetic
         self.measurements = []
         self.forecasts = []
 
@@ -174,9 +173,9 @@ class SLDTwin:
             'patient_variables': deepcopy(self.variables),
             'measurements': deepcopy(self.measurements), 'trajectory': trajectory,
             'warnings': warnings, 'n_samples': n_samples, 'seed': seed,
-            'treatment_demo': demo_treatment_plan(self.variables, synthetic=self.synthetic),
+            'treatment_demo': demo_treatment_plan(self.variables),
             'treatment_optimization': optimize_demo_plan(
-                trajectory, self.measurements, self.variables, synthetic=self.synthetic),
+                trajectory, self.measurements, self.variables),
         }
         self.forecasts.append(deepcopy(output))
         return output
@@ -214,8 +213,15 @@ def scan_progress(previous_scans, current_scan, n_samples=20_000, seed=0):
             'note': 'Vergelijking zonder de nieuwe scan te fitten; zegt niet of het demo-plan uitgevoerd of effectief is.'}
 
 
-def patient_forecasts(patient, *, horizon=3, step_days=21, n_samples=20_000, seed=0, synthetic=False,
-                      scan_number=None):
+def warn_new_lesions(progress, new_lesions):
+    """Nieuwe laesies wijzen op mogelijke progressie, ook als de target-som daalt."""
+    if not new_lesions:
+        return
+    progress.update(direction='increasing', new_lesions=new_lesions)
+    progress['message'] += f' LET OP: {new_lesions} nieuwe laesie(s), mogelijke progressie.'
+
+
+def patient_forecasts(patient, *, horizon=3, step_days=21, n_samples=20_000, seed=0, scan_number=None):
     """Voeg scans één voor één toe en voorspel telkens opnieuw."""
     if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
         raise ValueError('horizon moet een positief geheel getal zijn')
@@ -225,7 +231,7 @@ def patient_forecasts(patient, *, horizon=3, step_days=21, n_samples=20_000, see
         if isinstance(scan_number, bool) or not isinstance(scan_number, int) or not 1 <= scan_number <= len(scans):
             raise ValueError(f'Scannummer moet tussen 1 en {len(scans)} liggen')
         scans = scans[:scan_number]  # Latere metingen nooit gebruiken.
-    twin = SLDTwin(patient['id'], patient['variables'], synthetic=synthetic)
+    twin = SLDTwin(patient['id'], patient['variables'])
     for number, scan in enumerate(scans, start=1):
         previous_scans = deepcopy(twin.measurements)
         twin.observe_ct(scan['day'], scan['sld_mm'])
@@ -233,6 +239,8 @@ def patient_forecasts(patient, *, horizon=3, step_days=21, n_samples=20_000, see
         forecast = twin.forecast(days, n_samples=n_samples, seed=seed)
         forecast['scan_number'] = number
         forecast['progress'] = scan_progress(previous_scans, scan, n_samples=n_samples, seed=seed)
+        if number > 1:
+            warn_new_lesions(forecast['progress'], scan.get('new_lesions'))
         twin.forecasts[-1] = deepcopy(forecast)
     if not twin.forecasts:
         raise ValueError('Patiënt heeft geen CT-metingen')

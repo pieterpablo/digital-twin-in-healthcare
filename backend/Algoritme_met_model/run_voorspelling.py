@@ -3,26 +3,21 @@ import argparse
 import json
 from pathlib import Path
 import re
+from data_inlezen import data_map, load_dataset
 from MPC import patient_forecasts
 
 
-def predict_patient(name_or_id, *, data_file=None, n_samples=20_000, scan_number=None):
-    """Voorspel voor één fictieve patiënt, op naam of uniek ID."""
+def predict_patient(name_or_id, *, n_samples=20_000, scan_number=None):
+    """Voorspel voor één patiënt, op naam of patiëntnummer."""
     if not isinstance(name_or_id, str) or not name_or_id.strip():
-        raise ValueError('Geef een patiëntnaam of ID op')
-    path = Path(data_file) if data_file is not None else Path(__file__).with_name('fake_patients.json')
-    dataset = json.loads(path.read_text(encoding='utf-8'))
-    if dataset.get('synthetic') is not True:
-        raise ValueError('Deze demo-functie accepteert alleen expliciet fictieve data')
+        raise ValueError('Geef een patiëntnaam of patiëntnummer op')
     search = name_or_id.strip().casefold()
-    matches = []
-    for patient in dataset['patients']:
-        if search in (patient['id'].casefold(), patient['name'].casefold()):
-            matches.append(patient)
+    matches = [patient for patient in load_dataset()['patients']
+               if search in (patient['id'].casefold(), patient['name'].casefold())]
     if len(matches) != 1:
-        raise ValueError('Geen unieke patiënt gevonden; gebruik het unieke patiënt-ID')
+        raise ValueError('Geen unieke patiënt gevonden; gebruik het patiëntnummer')
     # patient_forecasts maakt een nieuwe SLDTwin: geen gedeelde historie tussen patiënten.
-    return patient_forecasts(matches[0], n_samples=n_samples, synthetic=True, scan_number=scan_number)
+    return patient_forecasts(matches[0], n_samples=n_samples, scan_number=scan_number)
 
 
 def compact_patient(patient):
@@ -93,12 +88,10 @@ def patient_output_path(folder, patient_id, name):
 
 
 def main():
-    root = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('patient_name_or_id', nargs='*', help='Volledige naam of patiëntnummer')
-    parser.add_argument('--data', type=Path, default=root / 'fake_patients.json')
     parser.add_argument('--output-dir', '--output', dest='output_dir', type=Path,
-                        default=root / 'voorspellingen_output', help='Map voor aparte patiëntbestanden')
+                        help='Map voor aparte patiëntbestanden (standaard in de datamap)')
     parser.add_argument('--n-samples', type=int, default=20_000)
     parser.add_argument('--patient', help='Voorspel alleen voor deze patiëntnaam of dit ID')
     parser.add_argument('--scan', type=int, help='Gebruik alleen metingen tot en met deze scan')
@@ -117,24 +110,18 @@ def main():
             if words and words[-1].lower() == 'scan':
                 words.pop()
             selected_patient = ' '.join(words)
-    dataset = json.loads(args.data.read_text(encoding='utf-8'))
-    if dataset.get('synthetic') is not True:
-        raise ValueError('Dit demo-script accepteert alleen expliciet fictieve data')
     if selected_patient is not None:
         try:
-            patients = [predict_patient(selected_patient, data_file=args.data, n_samples=args.n_samples,
-                                        scan_number=scan_number)]
+            patients = [predict_patient(selected_patient, n_samples=args.n_samples, scan_number=scan_number)]
         except ValueError as error:
             parser.error(str(error))
     else:
-        patients = [patient_forecasts(patient, n_samples=args.n_samples, synthetic=True, scan_number=scan_number)
-                    for patient in dataset['patients']]
+        patients = [patient_forecasts(patient, n_samples=args.n_samples, scan_number=scan_number)
+                    for patient in load_dataset()['patients']]
     patient_ids = [patient['patient_id'].casefold() for patient in patients]
     if len(set(patient_ids)) != len(patient_ids):
         parser.error('Patiënt-ID’s moeten uniek zijn')
-    paths = [patient_output_path(args.output_dir, patient['patient_id'], patient['name']) for patient in patients]
-    if any(path.resolve() == args.data.resolve() for path in paths):
-        parser.error('Uitvoer mag het patiëntdatabestand niet overschrijven')
+    paths = [patient_output_path(args.output_dir or data_map() / 'voorspellingen_output', patient['patient_id'], patient['name']) for patient in patients]
     for patient in patients:
         reports = patient['forecast_history'] + [patient['latest_forecast']]
         print(f"\n{patient['name']} ({patient['patient_id']}):")
@@ -152,7 +139,7 @@ def main():
         print(f"{patient['name']}: dag {point['day']:g}, SLD {point['median']:.1f} mm "
               f"(p10-p90 {point['p10']:.1f}-{point['p90']:.1f})")
         demo = patient['latest_forecast']['treatment_demo']
-        print('  Fictieve opdrachtvolgorde:', ' -> '.join(demo['plan'] or []))
+        print('  Regelvolgorde:', ' -> '.join(demo['plan'] or []))
         print('  Waarom:', demo.get('explanation', demo['note']))
         for alternative in demo['allowed_plans'][1:]:
             print('  Ook toegestaan:', ' -> '.join(alternative))
@@ -164,7 +151,7 @@ def main():
             print('  Geen MPC-demo-plan:', optimization['reason'])
     print('MPC-demo gebruikt verzonnen behandelingseffecten; geen medisch behandeladvies.')
     for patient, path in zip(patients, paths):
-        output = {'synthetic': True, 'measure': 'SLD', 'unit': 'mm', 'patients': [compact_patient(patient)]}
+        output = {'measure': 'SLD', 'unit': 'mm', 'patients': [compact_patient(patient)]}
         save_predictions(path, output)
         print(f'Voorspellingen opgeslagen: {path.resolve()}')
 

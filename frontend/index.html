@@ -24,7 +24,7 @@
   <form id="zoekformulier" class="zoek">
     <label for="zoekveld">Patiënt zoeken</label>
     <div class="zoekbalk-wrapper">
-      <input id="zoekveld" type="search" placeholder="Naam" autocomplete="off">
+      <input id="zoekveld" type="search" placeholder="Naam of patiëntnummer" autocomplete="off">
       <ul id="patientnamen" class="zoek-opties"></ul>
     </div>
     <button type="submit">Zoeken</button>
@@ -48,7 +48,7 @@
     <h2>Verwachte tumorgrootte</h2>
     <!-- Chart.js tekent in een canvas. De div eromheen bepaalt de hoogte -->
     <div class="grafiek-box">
-      <svg id="grafiek" viewBox="0 0 900 350" role="img" aria-label="CT-metingen en voorspelde SLD in millimeters"></svg>
+      <canvas id="grafiek"></canvas>
     </div>
   </section>
 
@@ -79,6 +79,8 @@
 
   <!-- Het script staat onderaan, zodat de elementen hierboven al bestaan als het draait -->
   <script src="Graph.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="Script.js"></script>
   <script src="Script.js"></script>
   <script src="Integration.js"></script>
 </body>

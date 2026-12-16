@@ -172,25 +172,19 @@ CODE_NAAR_PLAN = {
 def kwetsbaarheid(p):
     """Zachte weging: factor >= 1 waarmee de MPC de toxiciteit opschaalt. Verzonnen demowaarden."""
     factor, uitleg = 1.0, []
-    leeftijd, hb = p.get('age_years'), p.get('hemoglobin_mmol_l')
+    leeftijd = p.get('age_years')
     if isinstance(leeftijd, (int, float)):
         factor += 0.02 * max(0, leeftijd - 65)
     else:
         uitleg.append('Leeftijd onbekend: geen leeftijdsweging.')
-    if isinstance(hb, (int, float)):
-        factor += 0.15 * max(0, 8.0 - hb)
-    else:
-        uitleg.append('Hb onbekend: geen Hb-weging.')
     return round(min(factor, 2.0), 3), uitleg
 
 
-def demo_treatment_plan(variables, synthetic=False):
+def demo_treatment_plan(variables):
     """Zet het resultaat van beoordeel_patient om naar wat MPC.py verwacht."""
     leeg = dict(status='unavailable', plan=None, allowed_plans=[], alternatives=[], toxicity_factor=1.0)
-    if not synthetic:
-        return dict(leeg, note='Alleen beschikbaar voor fictieve data.', explanation='')
     r = beoordeel_patient(variables)
-    # Ook onvolledige invoer mag fictieve scenario's vergelijken, met waarschuwing.
+    # Ook onvolledige invoer mag scenario's vergelijken, met waarschuwing.
     plannen = [CODE_NAAR_PLAN[o['code']] for o in r['opties']]
     leeg.update(missing_info=r['missing_info'], ontbreekt=r['ontbreekt'],
                 voorwaardelijk=r['missing_info'], clinical_review_required=True)

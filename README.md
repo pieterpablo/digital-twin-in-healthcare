@@ -1,6 +1,6 @@
 # Digital twin voor longkanker
 
-Dit onderwijsproject toont CT-metingen, voorspellingen van tumorgrootte en een fictief behandelplan per patiënt. De patiëntgegevens, behandelregels en behandelingseffecten zijn verzonnen voor het testen van de software. De uitkomsten zijn geen gevalideerd behandeladvies.
+Dit onderwijsproject toont CT-metingen, voorspellingen van tumorgrootte en een fictief behandelplan per patiënt. De behandelregels en behandelingseffecten zijn verzonnen; zonder eigen data worden fictieve patiënten getoond. De uitkomsten zijn geen gevalideerd behandeladvies.
 
 ## Website starten
 
@@ -24,6 +24,16 @@ pixi run backend
 
 Open http://127.0.0.1:8000 in de browser. Laat de terminal open; stoppen kan met Ctrl+C. Een aparte frontendserver is hiervoor niet nodig.
 
+## Eigen patiëntgegevens
+
+Patiëntgegevens horen nooit in deze repository.
+
+1. Maak in je gebruikersmap de map `digital-twin-data` (bijvoorbeeld `C:\Users\<naam>\digital-twin-data`). Een andere map kies je met de omgevingsvariabele `DIGITAL_TWIN_DATA`.
+2. Zet daarin `patientkenmerken.xlsx` en `scans.xlsx` (andere namen: pas ze aan bovenaan `data_inlezen.py`).
+3. Controleer het inlezen: `pixi run python backend/Algoritme_met_model/data_inlezen.py` (met `--details` zie je de patiëntnummers bij meldingen).
+
+Alleen adenocarcinomen worden meegenomen. Dag 0 is de eerste scan van een patiënt. Staan er geen Excel-bestanden in de map, dan zie je de fictieve patiënten.
+
 ## Gebruik
 
 - Zoek een patiënt op naam, een uniek deel van de naam of patiënt-ID. De fictieve patiënten zijn Noor, Milan, Sara en Daan.
@@ -35,7 +45,7 @@ Open http://127.0.0.1:8000 in de browser. Laat de terminal open; stoppen kan met
 
 Bij verwijderen wordt het bestaande uitvoerbestand van die patiënt vervangen door de nieuwe berekening. Bij behouden komen oudere berekeningen in `run_history`. Een nieuwe berekening kan zelf ook eerdere scans en voorspellingen bevatten; die horen bij de nieuwe uitvoer en verdwijnen daardoor niet met de oude opslaghistorie.
 
-De uitvoer wordt aangemaakt in `backend/Algoritme_met_model/voorspellingen_output/`, met een bestand per naam en patiënt-ID, bijvoorbeeld `voorspellingen_output_Noor_DEMO-001.json`.
+De uitvoer wordt aangemaakt in de map `voorspellingen_output` in de datamap (buiten de repository), met een bestand per naam en patiënt-ID, bijvoorbeeld `voorspellingen_output_Noor_DEMO-001.json`.
 
 ## Welke bestanden doen wat?
 
@@ -51,6 +61,7 @@ De uitvoer wordt aangemaakt in `backend/Algoritme_met_model/voorspellingen_outpu
 | `backend/app/services/predictions.py` | De API verbinden met het voorspel- en behandelmodel. |
 | `backend/Algoritme_met_model/fake_patients.json` | Fictieve patiëntgegevens, CT-metingen en behandelgeschiedenis. |
 | `backend/Algoritme_met_model/run_voorspelling.py` | Patiënt en scan selecteren, berekeningen aanroepen en uitvoer opslaan; ook via de terminal te gebruiken. |
+| `backend/Algoritme_met_model/data_inlezen.py` | De Excel-bestanden uit de datamap inlezen en omzetten voor het model. |
 | `backend/Algoritme_met_model/twinning.py` | Bi-exponentieel voorspelmodel voor SLD met onzekerheid. Dit is momenteel geen Gompertz-model. |
 | `backend/Algoritme_met_model/MPC.py` | Voorspellingen koppelen aan fictieve behandelopties en hun kosten vergelijken. |
 | `backend/Algoritme_met_model/demo_treatment_rules.py` | Opdrachtregels voor behandelvolgorde; gewichten voor geslacht (2) en roken (1). |
