@@ -77,6 +77,12 @@ async function toonPatient(patientId, scanNumber = null) {
     // De grafiek staat in Graph.js.
     drawChart(data, toWeek);
 
+    // Waarschuwingen, bijvoorbeeld bij een leeftijd boven 75 jaar.
+    const warningElement = document.getElementById("waarschuwing");
+    const warnings = optimization.waarschuwingen || [];
+    warningElement.textContent = warnings.join(" ");
+    warningElement.hidden = warnings.length === 0;
+
     // Toon het actuele fictieve behandelplan
     const planElement = document.getElementById("plan");
 

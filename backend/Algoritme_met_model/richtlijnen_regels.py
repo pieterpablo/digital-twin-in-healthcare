@@ -1,7 +1,10 @@
 """Eenvoudige overwegingsboom voor longadenocarcinoom, geen gevalideerd behandeladvies.
 
 Alle opties vragen beoordeling van operabiliteit, contra-indicaties en behandelwens.
-De leeftijdsweging en stadium-I-voorkeur zijn zelfgekozen demoregels.
+De regels volgen de projectrichtlijnen. Aannames voor dit project:
+- de tumordiameter is gelijk aan de SLD van de eerste scan;
+- stadium IIIB/IIIC is niet resectabel, IIIA wel (tenzij 'resectable' anders zegt).
+De leeftijdsweging in de kosten is een zelfgekozen demoregel.
 Bronnen: Richtlijnendatabase NSCLC, modules operabiliteit, perioperatieve therapie,
 leeftijd/performance status, EGFR en eerstelijns immunotherapie.
 """
@@ -56,39 +59,6 @@ def beoordeel_patient(p):
         r['status'] = 'buiten_scope'
         return r
 
-    # 2. Stadium I: zelfgekozen demovoorkeur, geen medische selectie.
-    if groep == 1:
-        #if ontbreekt('age_years'):
-        #    return r
-        #leeftijd = p['age_years']
-        #if type(leeftijd) not in (int, float) or not isfinite(leeftijd) or leeftijd < 0:
-        #    raise ValueError('Leeftijd moet een eindig, niet-negatief getal zijn')
-        #gewicht = round(1 + max(0, int(leeftijd) - 70) * 0.1, 10)
-        #r['simulatie'] = dict(niet_medisch_gevalideerd=True, ecog_gewicht=gewicht,
-        #                     gewogen_ecog=round(ecog * gewicht, 10))
-        
-        volgorde = ['operatie_beoordelen', 'bestraling_beoordelen']
-        if ecog == 4:
-            volgorde.reverse()
-        for code in volgorde:
-            optie(code, 'Demovolgorde; operabiliteit en veilige bestraling moeten nog worden beoordeeld.')
-        #r['uitleg'] = ['Vanaf 70 jaar stijgt het demogewicht jaarlijks met 0,1. '
-        #              'Dit verandert alleen de score; alleen ECOG 4 wisselt de demovoorkeur.']
-        r['uitleg'].append('Alleen ECOG 4 wisselt de demovolgorde.' if ecog is not None else
-                          'ECOG onbekend: beide opties alleen als overzicht, zonder voorkeur.')
-        return r
-
-    # 3. Stadium II-III: laat het geschikte lokale traject beoordelen.
-    if groep in (2, 3):
-        optie('chirurgisch_multimodaal_traject_beoordelen',
-              'Alleen bij resectabele ziekte en voldoende operabiliteit: operatie met eventuele voor-/nabehandeling.')
-        optie('chemoradiotherapie_beoordelen' if groep == 3 else 'radiotherapie_beoordelen',
-              'Alternatief traject laten beoordelen als chirurgie niet passend is.')
-        r['uitleg'].append('Algemene lokale trajecten; resectabiliteit en belastbaarheid nog beoordelen. '
-                          'EGFR wordt in deze eenvoudige versie alleen bij stadium IV verwerkt.')
-        return r
-
-    # 4. Stadium IV: eerst driver-afwijkingen, daarna ECOG en PD-L1.
     driver, egfr, mutatie = p.get('actionable_driver'), p.get('EGFR'), p.get('EGFR_mutation')
     if driver is not None and type(driver) is not bool:
         raise ValueError('actionable_driver moet True, False of None zijn')
@@ -96,76 +66,102 @@ def beoordeel_patient(p):
         raise ValueError('EGFR moet positive, negative of None zijn')
     if mutatie is not None and (not isinstance(mutatie, str) or not mutatie.strip()):
         raise ValueError('EGFR_mutation moet tekst of None zijn')
+    # Osimertinib geldt alleen voor deze twee mutaties op het EGFR-gen.
     specifiek = mutatie in ('exon19del', 'L858R')
     if (egfr == 'negative' and mutatie is not None) or (specifiek and driver is False):
         raise ValueError('Tegenstrijdige EGFR- en driveruitslagen')
-    if not specifiek and driver is not True:
-        ontbreekt('EGFR')
-    if driver is None and not specifiek:
-        ontbreekt('actionable_driver')
-    if egfr == 'positive' and mutatie is None:
-        ontbreekt('EGFR_mutation')
-    if r['missing_info']:
-        # Vergelijk scenario's, zonder ontbrekende uitslagen in te vullen.
-        # Een scenario is geen vaststelling dat de behandeling passend is.
-        if driver is True or egfr == 'positive' or specifiek:
-            optie('mutatiespecifieke_therapie_beoordelen',
-                  'Voorwaardelijk: alleen bij een passende behandelbare mutatie en voldoende geschiktheid.')
-        else:
-            # Niet-aangetoonde mutaties zijn geen behandeloptie: anders wint 'doelgericht' altijd.
-            if driver is None:
-                r['uitleg'].append('Eerst testen op behandelbare mutaties; het plan gaat ervan uit dat die er niet zijn.')
-            if ecog is not None and ecog >= 3:
-                optie('ondersteunende_zorg_bespreken',
-                      'Scenario zonder behandelbare driver bij ECOG 3-4.')
-            elif ecog == 2:
-                optie('systeemtherapie_ECOG2_beoordelen',
-                      'Voorwaardelijk: beoordeel systeemtherapie voor ECOG 2 na moleculaire diagnostiek.')
-            else:
-                ontbreekt('PD_L1_percent')
-                if pd is not None and pd >= 50:
-                    optie('immunotherapie_mono_beoordelen',
-                          'Scenario alleen zonder behandelbare driver, bij ECOG 0-1 en zonder contra-indicaties.')
-                optie('chemo_immunotherapie_niet_plaveiselcel',
-                      'Scenario alleen zonder behandelbare driver en bij voldoende belastbaarheid.')
-                if ecog is None:
-                    optie('ondersteunende_zorg_bespreken',
-                          'Scenario als de nog onbekende conditie tumorgerichte therapie niet toelaat.')
-        r['uitleg'].append('Voorwaardelijke scenariovergelijking: de laagste demoscore bewijst niet '
-                          'welke route geschikt is. Ontbrekende gegevens kunnen de uitkomst veranderen.')
+    egfr_positief = specifiek or egfr == 'positive'
+
+    def controleer_egfr():
+        if not specifiek:
+            ontbreekt('EGFR')
+        if egfr == 'positive' and mutatie is None:
+            ontbreekt('EGFR_mutation')
+
+    fit = ecog is None or ecog <= 1  # onbekende conditie: voorwaardelijk doorrekenen
+
+    # 2. Stadium I: operatie.
+    if groep == 1:
+        optie('operatie_beoordelen', 'Stadium I: operatie.')
         return r
-    if specifiek:
-        driver = True
-    if driver is None:
-        ontbreekt('actionable_driver')  # EGFR-negatief sluit andere drivers niet uit.
-    elif driver:
-        code = ('doelgerichte_therapie_slechte_conditie_beoordelen' if ecog >= 3 else
-                'EGFR_doelgerichte_therapie_beoordelen' if specifiek else 'mutatiespecifieke_therapie_beoordelen')
-        optie(code, 'Specifieke mutatie en geschiktheid beoordelen; bij ECOG 3-4 ook oorzaak slechte conditie.')
-    elif ecog >= 3:
-        optie('ondersteunende_zorg_bespreken', 'ECOG 3-4 zonder behandelbare driver.')
-    elif not ontbreekt('PD_L1_percent'):
-        if ecog == 2:
-            optie('systeemtherapie_ECOG2_beoordelen', 'Individuele afweging van chemo of immunotherapie; contra-indicaties ontbreken.')
+
+    # 3. Stadium II en resectabel stadium III.
+    resectabel = p.get('resectable')
+    if resectabel is None:
+        resectabel = stadium not in ('IIIB', 'IIIC')
+    if groep == 2 or (groep == 3 and resectabel):
+        if stadium == 'III':
+            r['uitleg'].append('Substadium onbekend: gerekend als IIIA.')
+        if not fit:
+            optie('operatie_beoordelen', 'Operatie zonder chemotherapie (geen ECOG 0-1).')
+            if groep == 3:
+                optie('chemoradiotherapie_beoordelen', 'Richtlijn dekt stadium III met ECOG 2-4 niet.')
+            return r
+        controleer_egfr()
+        diameter = p.get('tumor_diameter_mm')
+        if diameter is not None and diameter > 40 and not egfr_positief:
+            optie('neoadjuvant_chemo_immuno_operatie',
+                  'Tumor >40 mm zonder EGFR-mutatie: chemo + immunotherapie, daarna operatie.')
+        elif specifiek:
+            optie('operatie_chemo_osimertinib', 'Operatie, chemotherapie en daarna osimertinib.')
         else:
-            if pd >= 50:
-                optie('immunotherapie_mono_beoordelen', 'PD-L1 >=50%: immunotherapie alleen beoordelen.')
-            optie('chemo_immunotherapie_niet_plaveiselcel',
-                  'Combinatie beoordelen; bij PD-L1 >=50% een alternatief voor monotherapie.')
+            optie('operatie_adjuvante_chemo', 'Operatie, daarna chemotherapie.')
+        return r
+
+    # 4. Niet-resectabel stadium III.
+    if groep == 3:
+        if fit:
+            controleer_egfr()
+            if specifiek:
+                optie('chemoradiotherapie_osimertinib', 'Chemoradiotherapie, daarna osimertinib.')
+            else:
+                optie('chemoradiotherapie_beoordelen', 'Niet-resectabel stadium III: chemoradiotherapie.')
+        elif ecog >= 3 and egfr_positief:
+            optie('EGFR_doelgerichte_therapie_beoordelen', 'ECOG 3-4: doelgerichte therapie kan helpen.')
+        elif ecog >= 3:
+            optie('ondersteunende_zorg_bespreken', 'ECOG 3-4 zonder EGFR-mutatie.')
+        else:
+            optie('bestraling_beoordelen', 'Richtlijn dekt niet-resectabel stadium III met ECOG 2 niet (demokeuze).')
+        return r
+
+    # 5. Stadium IV: eerst EGFR (of andere driver), daarna ECOG en PD-L1.
+    if driver is not True:
+        controleer_egfr()
+    if egfr_positief or driver is True:
+        # Osimertinib is bij exon19del/L858R direct de eerstelijnsbehandeling.
+        optie('EGFR_doelgerichte_therapie_beoordelen' if specifiek else 'mutatiespecifieke_therapie_beoordelen',
+              'Doelgerichte therapie (osimertinib bij exon19del/L858R).')
+    elif ecog is not None and ecog >= 3:
+        optie('ondersteunende_zorg_bespreken', 'ECOG 3-4 zonder behandelbare mutatie.')
+    elif ecog == 2 and pd is not None and pd >= 50:
+        optie('immunotherapie_mono_beoordelen', 'ECOG 2 en PD-L1 >=50%: immunotherapie zonder chemo.')
+    elif ecog == 2:
+        ontbreekt('PD_L1_percent')
+        optie('chemo_ECOG2_beoordelen', 'ECOG 2 en PD-L1 <50%: chemotherapie.')
+    else:
+        ontbreekt('PD_L1_percent')
+        if pd is not None and pd >= 50:
+            optie('immunotherapie_mono_beoordelen', 'PD-L1 >=50%: immunotherapie alleen beoordelen.')
+        optie('chemo_immunotherapie_niet_plaveiselcel', 'Chemotherapie + immunotherapie.')
+        if ecog is None:
+            optie('ondersteunende_zorg_bespreken', 'Als de onbekende conditie therapie niet toelaat.')
+    if r['missing_info']:
+        r['uitleg'].append('Voorwaardelijk scenario: ontbrekende gegevens kunnen de uitkomst veranderen.')
     return r
 
 CODE_NAAR_PLAN = {
     'operatie_beoordelen': ['operatie'],
     'bestraling_beoordelen': ['bestraling'],
-    'radiotherapie_beoordelen': ['bestraling'],
-    'chirurgisch_multimodaal_traject_beoordelen': ['chemo', 'operatie'],
+    'operatie_adjuvante_chemo': ['operatie', 'chemo'],
+    'operatie_chemo_osimertinib': ['operatie', 'chemo', 'doelgericht'],
+    'neoadjuvant_chemo_immuno_operatie': ['chemo', 'immunotherapie', 'operatie'],
     'chemoradiotherapie_beoordelen': ['chemo', 'bestraling'],
+    'chemoradiotherapie_osimertinib': ['chemo', 'bestraling', 'doelgericht'],
     'EGFR_doelgerichte_therapie_beoordelen': ['doelgericht'] * 3,
     'mutatiespecifieke_therapie_beoordelen': ['doelgericht'] * 3,
-    'doelgerichte_therapie_slechte_conditie_beoordelen': ['doelgericht'] * 3,
     'immunotherapie_mono_beoordelen': ['immunotherapie'] * 3,
     'chemo_immunotherapie_niet_plaveiselcel': ['chemo', 'immunotherapie', 'immunotherapie'],
-    'systeemtherapie_ECOG2_beoordelen': ['chemo', 'rust'],
+    'chemo_ECOG2_beoordelen': ['chemo', 'rust'],
     'ondersteunende_zorg_bespreken': ['rust'] * 3,
 }
 
@@ -180,9 +176,18 @@ def kwetsbaarheid(p):
     return round(min(factor, 2.0), 3), uitleg
 
 
+def waarschuwingen(p):
+    """Meldingen die de arts altijd moet zien."""
+    leeftijd = p.get('age_years')
+    if isinstance(leeftijd, (int, float)) and leeftijd > 75:
+        return ['Patiënt is ouder dan 75 jaar: let op toxiciteit.']
+    return []
+
+
 def demo_treatment_plan(variables):
     """Zet het resultaat van beoordeel_patient om naar wat MPC.py verwacht."""
-    leeg = dict(status='unavailable', plan=None, allowed_plans=[], alternatives=[], toxicity_factor=1.0)
+    leeg = dict(status='unavailable', plan=None, allowed_plans=[], alternatives=[], toxicity_factor=1.0,
+                waarschuwingen=waarschuwingen(variables))
     r = beoordeel_patient(variables)
     # Ook onvolledige invoer mag scenario's vergelijken, met waarschuwing.
     plannen = [CODE_NAAR_PLAN[o['code']] for o in r['opties']]
@@ -194,7 +199,7 @@ def demo_treatment_plan(variables):
         reden = r['status'] + (f" ({', '.join(r['ontbreekt'])})" if r['ontbreekt'] else '')
         return dict(leeg, note=reden + (': ' + uitleg if uitleg else ''), explanation=uitleg)
     return dict(status='demo_only', plan=plannen[0], allowed_plans=plannen, alternatives=[],
-                toxicity_factor=factor, note=uitleg or r['status'], explanation=uitleg,
+                toxicity_factor=factor, waarschuwingen=leeg['waarschuwingen'], note=uitleg or r['status'], explanation=uitleg,
                 missing_info=r['missing_info'], ontbreekt=r['ontbreekt'],
                 voorwaardelijk=r['missing_info'], clinical_review_required=True)
 

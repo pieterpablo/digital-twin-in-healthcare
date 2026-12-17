@@ -59,6 +59,7 @@ behandelgeschiedenis nog niet in de berekening.
               'missing_info': rules.get('missing_info', False),
               'ontbreekt': rules.get('ontbreekt', []),
               'voorwaardelijk': rules.get('voorwaardelijk', False),
+              'waarschuwingen': rules.get('waarschuwingen', []),
               'clinical_review_required': True}
     if rules['status'] != 'demo_only':
         result['reason'] = rules['note']
@@ -166,6 +167,8 @@ class SLDTwin:
                 warnings.append(f'Dag {day}: negatieve samples door meetruis; origineel modelresultaat behouden.')
             trajectory.append({'day': float(day), 'median': result['median'],
                                'p10': result['p10'], 'p90': result['p90']})
+        # Projectaanname: tumordiameter = SLD van de eerste scan (vóór behandeling).
+        rule_variables = {**self.variables, 'tumor_diameter_mm': self.measurements[0]['sld_mm']}
         output = {
             'patient_id': self.patient_id, 'research_only': True,
             'model': 'twinning.biexp + twinning.predict', 'unit': 'mm', 'measure': 'SLD',
@@ -173,9 +176,9 @@ class SLDTwin:
             'patient_variables': deepcopy(self.variables),
             'measurements': deepcopy(self.measurements), 'trajectory': trajectory,
             'warnings': warnings, 'n_samples': n_samples, 'seed': seed,
-            'treatment_demo': demo_treatment_plan(self.variables),
+            'treatment_demo': demo_treatment_plan(rule_variables),
             'treatment_optimization': optimize_demo_plan(
-                trajectory, self.measurements, self.variables),
+                trajectory, self.measurements, rule_variables),
         }
         self.forecasts.append(deepcopy(output))
         return output
