@@ -15,7 +15,7 @@ function dataset(label, data, color, extra = {}) {
 
 function drawChart(data, toWeek) {
   const latest = data.latest_forecast;
-  const measured = latest.measurements.map(point => ({x: toWeek(point.day), y: point.sld_mm}));
+  const measured = (latest.all_measurements || latest.measurements).map(point => ({x: toWeek(point.day), y: point.sld_mm}));
   const earlier = data.forecast_history.map(report =>
     dataset('Eerdere voorspellingen', forecastLine(report, toWeek), '#c9ced6', {borderWidth: 2, order: 3}));
 

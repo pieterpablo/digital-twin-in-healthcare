@@ -33,14 +33,24 @@ def compact_patient(patient):
     optimization = latest['treatment_optimization']
     candidates = []
     for candidate in optimization['candidates']:
-        candidates.append({key: candidate[key] for key in ('plan', 'status', 'score', 'reasons')})
+        candidates.append({key: candidate[key] for key in ('plan', 'status', 'score', 'reasons', 'provenance')})
     return {'patient_id': patient['patient_id'], 'name': patient['name'],
             'simulation_only': True, 'scans': scans,
+            'validation_summary': patient['validation_summary'],
             'latest_forecast': {'scan_number': latest['scan_number'], 'trajectory': latest['trajectory'],
                                 'demo_plan': optimization['plan'], 'score': optimization['score'],
                                 'components': optimization.get('components', {}),
                                 'treatment_trajectory': optimization['trajectory'],
-                                'candidates': candidates}}
+                                'candidates': candidates,
+                                'status': optimization['status'], 'reason': optimization['reason'],
+                                'optimization_performed': optimization['optimization_performed'],
+                                'next_action': optimization['next_action'],
+                                'weights': optimization['weights'],
+                                'weights_origin': optimization['weights_origin'],
+                                'missing_info': optimization['missing_info'],
+                                'ontbreekt': optimization['ontbreekt'],
+                                'target_assessment': optimization['target_assessment'],
+                                'target_progression_probability': latest['target_progression_probability']}}
 
 
 def save_predictions(output_path, output, clear_old=None):
@@ -129,12 +139,25 @@ def main():
             measurement = report['measurements'][-1]
             plan = report['treatment_optimization']['plan']
             print(f"  Scan {report['scan_number']} (dag {measurement['day']:g}): SLD {measurement['sld_mm']:g} mm")
-            print('    Demo-plan:', ' -> '.join(plan) if plan else 'geen toegestaan plan')
+            print('    Onderzoeksplan:', ' -> '.join(plan) if plan else 'geen toegestaan plan')
             progress = report['progress']
             print('    Verloop:', progress['message'])
-            if 'change_percent' in progress:
+            validation = progress.get('validation')
+            if validation is not None:
+                print(f"    CT-controle: voorspeld {validation['predicted_sld_mm']:.2f} mm; "
+                      f"gemeten {validation['measured_sld_mm']:.2f} mm; "
+                      f"absolute fout {validation['absolute_error_mm']:.2f} mm")
+            else:
+                print('    CT-controle: nog geen eerdere scan binnen deze behandellijn.')
+            if progress.get('change_percent') is not None:
                 print(f"    Verandering: {progress['change_percent']:+.1f}%")
                 print('    Modelcontrole:', progress['prediction_message'])
+        summary = patient['validation_summary']
+        if summary['n_comparisons']:
+            print(f"  CT-validatie: {summary['n_comparisons']} vergelijkingen; "
+                  f"gemiddelde absolute fout (MAE) {summary['mae_mm']:.2f} mm; "
+                  f"RMSE {summary['rmse_mm']:.2f} mm; "
+                  f"{100 * summary['interval_coverage']:.1f}% binnen de 80%-voorspellingsband.")
         point = patient['latest_forecast']['trajectory'][0]
         print(f"{patient['name']}: dag {point['day']:g}, SLD {point['median']:.1f} mm "
               f"(p10-p90 {point['p10']:.1f}-{point['p90']:.1f})")
@@ -145,11 +168,11 @@ def main():
             print('  Ook toegestaan:', ' -> '.join(alternative))
         optimization = patient['latest_forecast']['treatment_optimization']
         if optimization['plan'] is not None:
-            print('  MPC-demo kiest:', ' -> '.join(optimization['plan']))
+            print('  MPC-onderzoeksscenario:', ' -> '.join(optimization['plan']))
             print('  Kostenfunctie:', round(optimization['score'], 3), optimization['components'])
         else:
-            print('  Geen MPC-demo-plan:', optimization['reason'])
-    print('MPC-demo gebruikt verzonnen behandelingseffecten; geen medisch behandeladvies.')
+            print('  Behandelvergelijking:', optimization['reason'])
+    print('Onderzoeksmodel: curve huidige verloop; behandelkeuze alleen bij passende externe scenariomodellen. Geen medisch behandeladvies.')
     for patient, path in zip(patients, paths):
         output = {'measure': 'SLD', 'unit': 'mm', 'patients': [compact_patient(patient)]}
         save_predictions(path, output)

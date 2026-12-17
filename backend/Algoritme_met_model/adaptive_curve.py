@@ -46,7 +46,7 @@ def build_full_treatment_trajectory(forecasts, step_days=7):
 
         optimization = forecast["treatment_optimization"]
 
-        if optimization["status"] != "demo_only":
+        if not optimization["trajectory"]:
             return []
 
         treatment_curve = optimization["trajectory"]

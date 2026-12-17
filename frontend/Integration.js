@@ -32,18 +32,25 @@ document.addEventListener('patient-loaded', event => {
   document.getElementById('status').textContent = `Scan ${latest.scan_number} berekend; nog niet opgeslagen.`;
   document.getElementById('save-status').textContent = '';
   document.getElementById('save').disabled = false;
-  document.getElementById('score').textContent = optimization.score === null ? '' :
-    `Modelscore: ${optimization.score.toFixed(3)}. Fictieve behandelingseffecten.` +
-    (optimization.voorwaardelijk ? ` ${optimization.reason}` : '');
+  document.getElementById('score').textContent = optimization.score === null ? optimization.reason :
+    `Onderzoeksscore: ${optimization.score.toFixed(3)}. ${optimization.reason}`;
+  const summary = data.validation_summary;
+  if (summary?.n_comparisons) {
+    document.getElementById('score').textContent +=
+      ` CT-controle: gemiddelde absolute fout ${summary.mae_mm.toFixed(2)} mm over ${summary.n_comparisons} vergelijkingen; ${(100 * summary.interval_coverage).toFixed(1)}% binnen de 80%-voorspellingsband.`;
+  }
   const reports = [...data.forecast_history, latest];
-  fillTable('scan-history', ['Scan', 'Dag', 'SLD (mm)', 'Demo-plan', 'Verloop'], reports.map(report => {
+  fillTable('scan-history', ['Scan', 'Dag', 'SLD (mm)', 'Eerder voorspeld (mm)', 'Absolute fout (mm)', 'Binnen 80%-band', 'Onderzoeksplan', 'Verloop'], reports.map(report => {
     const scan = report.measurements.at(-1);
+    const validation = report.progress.validation;
     return [report.scan_number, scan.day, scan.sld_mm,
+      validation?.predicted_sld_mm.toFixed(2), validation?.absolute_error_mm.toFixed(2),
+      validation ? (validation.within_80_percent_interval ? 'Ja' : 'Nee') : '—',
       (report.treatment_optimization.plan || []).join(' → '), report.progress.message];
   }));
   fillTable('alternatives', ['Volgorde', 'Score', 'Beoordeling'], optimization.candidates.map(candidate => [
     candidate.plan.join(' → '), candidate.score?.toFixed(3), candidate.status === 'excluded' ?
-    candidate.reasons.join(' ') : candidate.plan.join() === optimization.plan?.join() ? 'Gekozen demo-plan' : 'Toegestaan alternatief'
+    candidate.reasons.join(' ') : candidate.plan.join() === optimization.plan?.join() ? 'Gekozen onderzoeksscenario' : 'Toegestaan alternatief'
   ]));
 });
 

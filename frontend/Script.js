@@ -83,7 +83,7 @@ async function toonPatient(patientId, scanNumber = null) {
     warningElement.textContent = warnings.join(" ");
     warningElement.hidden = warnings.length === 0;
 
-    // Toon het actuele fictieve behandelplan
+    // Toon alleen een onderbouwd aangeleverd onderzoeksscenario
     const planElement = document.getElementById("plan");
 
     if (planElement) {
@@ -96,6 +96,12 @@ async function toonPatient(patientId, scanNumber = null) {
         li.textContent = treatment;
         planElement.appendChild(li);
       }
+    }
+
+    if (planElement && !optimization.plan?.length) {
+      const li = document.createElement("li");
+      li.textContent = optimization.reason;
+      planElement.appendChild(li);
     }
 
     // Patiëntgegevens
